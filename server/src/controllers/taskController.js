@@ -1,4 +1,4 @@
-import { serializeTask, Task } from '../models/Task.js';
+import { serializeTask, Task, TASK_STATUSES } from '../models/Task.js';
 import { ApiError } from '../utils/ApiError.js';
 
 const DEFAULT_PAGE = 1;
@@ -121,4 +121,23 @@ export async function deleteTask(req, res) {
   }
 
   res.json({ message: 'Task deleted successfully.' });
+}
+
+export async function getTaskSummary(req, res) {
+  const rows = await Task.aggregate([
+    { $match: { owner: req.user._id } },
+    { $group: { _id: '$status', count: { $sum: 1 } } },
+  ]);
+
+  const counts = Object.fromEntries(TASK_STATUSES.map((status) => [status, 0]));
+
+  for (const row of rows) {
+    if (Object.hasOwn(counts, row._id)) {
+      counts[row._id] = row.count;
+    }
+  }
+
+  const total = TASK_STATUSES.reduce((sum, status) => sum + counts[status], 0);
+
+  res.json({ data: { ...counts, total } });
 }

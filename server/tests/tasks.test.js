@@ -468,6 +468,55 @@ describe('Tasks API', () => {
     });
   });
 
+  describe('GET /api/tasks/summary', () => {
+    it('requires authentication', async () => {
+      const response = await ctx.api.get('/api/tasks/summary');
+
+      assert.equal(response.status, 401);
+      assert.equal(response.body.message, 'Authentication required. Please log in.');
+    });
+
+    it('returns zero counts when the user has no tasks', async () => {
+      const response = await ctx.api.get('/api/tasks/summary').set(bearer(userA.token));
+
+      assert.equal(response.status, 200);
+      assert.deepEqual(response.body.data, { todo: 0, in_progress: 0, done: 0, total: 0 });
+    });
+
+    it('aggregates the signed-in user\'s tasks per status and reflects changes', async () => {
+      const created = await ctx.api
+        .post('/api/tasks')
+        .set(bearer(userA.token))
+        .send(sampleTask({ title: 'One' }));
+      await seedTasks([
+        { title: 'Two', status: 'todo', priority: 'low', dueDate: '2026-11-01' },
+        { title: 'Three', status: 'in_progress', priority: 'medium', dueDate: '2026-11-02' },
+        { title: 'Four', status: 'done', priority: 'high', dueDate: '2026-11-03' },
+      ]);
+      await seedTasks([{ title: 'Other user task', status: 'done', priority: 'high', dueDate: '2026-11-04' }], userB);
+
+      const initial = await ctx.api.get('/api/tasks/summary').set(bearer(userA.token));
+      assert.equal(initial.status, 200);
+      assert.deepEqual(initial.body.data, { todo: 2, in_progress: 1, done: 1, total: 4 });
+
+      const otherUser = await ctx.api.get('/api/tasks/summary').set(bearer(userB.token));
+      assert.deepEqual(otherUser.body.data, { todo: 0, in_progress: 0, done: 1, total: 1 });
+
+      await ctx.api
+        .patch(`/api/tasks/${created.body.data.id}`)
+        .set(bearer(userA.token))
+        .send({ status: 'done' });
+
+      const afterUpdate = await ctx.api.get('/api/tasks/summary').set(bearer(userA.token));
+      assert.deepEqual(afterUpdate.body.data, { todo: 1, in_progress: 1, done: 2, total: 4 });
+
+      await ctx.api.delete(`/api/tasks/${created.body.data.id}`).set(bearer(userA.token));
+
+      const afterDelete = await ctx.api.get('/api/tasks/summary').set(bearer(userA.token));
+      assert.deepEqual(afterDelete.body.data, { todo: 1, in_progress: 1, done: 1, total: 3 });
+    });
+  });
+
   describe('Task collection indexes', () => {
     it('creates the owner/due date and owner/status/priority/due date indexes', async () => {
       const indexes = await Task.collection.indexes();

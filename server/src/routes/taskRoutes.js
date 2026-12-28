@@ -4,6 +4,7 @@ import {
   createTask,
   deleteTask,
   getTask,
+  getTaskSummary,
   listTasks,
   updateTask,
 } from '../controllers/taskController.js';
@@ -20,6 +21,9 @@ const router = Router();
 
 // Every task endpoint requires a valid JWT; controllers scope queries to req.user._id.
 router.use(requireAuth);
+
+// `/summary` must be registered before `/:id` so "summary" is not treated as an id.
+router.get('/summary', getTaskSummary);
 
 router
   .route('/')
