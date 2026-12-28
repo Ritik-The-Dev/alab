@@ -463,6 +463,8 @@ Database: `alab_task_tracker` (configurable via `MONGODB_URI`).
 
 The backend test suite uses Node's built-in test runner, Supertest against the Express app, and `mongodb-memory-server` for an isolated in-memory MongoDB instance per test run. No local MongoDB service is required.
 
+Test files run one at a time (`node --test --test-concurrency=1`) so that, on a machine with no cached `mongod` binary yet, the first-run download happens once instead of racing between test files.
+
 ```bash
 # from the project root
 npm test
