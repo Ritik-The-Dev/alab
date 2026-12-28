@@ -14,7 +14,7 @@ export function validate(req, _res, next) {
   }
 
   const errors = result.array({ onlyFirstError: true }).map((error) => ({
-    field: error.path || 'body',
+    field: error.path || (error.location === 'query' ? 'query' : 'body'),
     message: String(error.msg),
   }));
 
