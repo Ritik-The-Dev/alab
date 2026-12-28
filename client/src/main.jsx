@@ -7,6 +7,7 @@ import App from './App.jsx';
 import AuthProvider from './context/AuthProvider.jsx';
 import './styles/global.css';
 import './styles/auth.css';
+import './styles/dashboard.css';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

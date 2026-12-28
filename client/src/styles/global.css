@@ -410,62 +410,6 @@ svg {
   box-shadow: var(--shadow-sm);
 }
 
-/* Kept intentionally minimal — replaced by the task dashboard in the next step. */
-.placeholder-page {
-  min-height: 100vh;
-  min-height: 100dvh;
-  background:
-    radial-gradient(720px 420px at 100% 0%, rgba(216, 239, 108, 0.3), transparent 60%),
-    var(--canvas);
-}
-
-.placeholder-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 20px clamp(18px, 4vw, 48px);
-}
-
-.placeholder-main {
-  display: grid;
-  place-items: center;
-  padding: 56px 20px;
-}
-
-.placeholder-card {
-  width: min(520px, 100%);
-  padding: 34px;
-  text-align: center;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-}
-
-.placeholder-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 52px;
-  height: 52px;
-  margin-bottom: 16px;
-  border-radius: 16px;
-  color: var(--primary-strong);
-  background: var(--accent);
-}
-
-.placeholder-card h1 {
-  margin-bottom: 8px;
-  font-size: 1.7rem;
-  letter-spacing: -0.035em;
-}
-
-.placeholder-card p {
-  margin: 0;
-  color: var(--muted);
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
