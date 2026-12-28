@@ -4,6 +4,7 @@ import {
   ChevronDown,
   Flag,
   LogOut,
+  Plus,
   RotateCcw,
   Search,
   SlidersHorizontal,
@@ -21,9 +22,12 @@ import {
   STATUS_OPTIONS,
 } from '../api/tasks.js';
 import Brand from '../components/Brand.jsx';
+import DeleteTaskDialog from '../components/DeleteTaskDialog.jsx';
 import Pagination from '../components/Pagination.jsx';
 import SummaryCards from '../components/SummaryCards.jsx';
+import TaskFormModal from '../components/TaskFormModal.jsx';
 import TaskList from '../components/TaskList.jsx';
+import Toast from '../components/Toast.jsx';
 import { useAuth } from '../context/authContext.js';
 
 function getInitials(name) {
@@ -88,6 +92,11 @@ export default function DashboardPage() {
     data: null,
     error: '',
   });
+
+  // taskForm is null when closed, { task: null } for create, { task } for edit.
+  const [taskForm, setTaskForm] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [toast, setToast] = useState(null);
 
   const isLoading = listState.requestKey !== requestKey;
   const hasActiveFilters = Boolean(searchQuery || statusFilter || priorityFilter);
@@ -172,6 +181,18 @@ export default function DashboardPage() {
     return () => controller.abort();
   }, [token, summaryReloadKey]);
 
+  // Auto-dismiss the success toast after a few seconds.
+  useEffect(() => {
+    if (!toast) return undefined;
+
+    const timer = setTimeout(() => setToast(null), 3800);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  function showToast(message) {
+    setToast({ id: Date.now(), message });
+  }
+
   function scrollToTasks() {
     requestAnimationFrame(() => {
       document.getElementById('task-list-heading')?.scrollIntoView({
@@ -233,6 +254,37 @@ export default function DashboardPage() {
 
   function handleRetrySummary() {
     setSummaryState((current) => ({ ...current, loading: true, error: '' }));
+    setSummaryReloadKey((key) => key + 1);
+  }
+
+  function handleOpenCreate() {
+    setTaskForm({ task: null });
+  }
+
+  function handleOpenEdit(task) {
+    setTaskForm({ task });
+  }
+
+  function handleTaskSaved(mode, message) {
+    setTaskForm(null);
+    showToast(message || (mode === 'edit' ? 'Task updated.' : 'Task created.'));
+
+    // Refresh the list and the per-status summary so both reflect the change.
+    setTasksReloadKey((key) => key + 1);
+    setSummaryReloadKey((key) => key + 1);
+  }
+
+  function handleTaskDeleted(task, message) {
+    setDeleteTarget(null);
+    showToast(message || 'Task deleted.');
+
+    // If the deleted task was the only one on this page, step back a page.
+    // Otherwise refresh the current page in place.
+    if (!isLoading && listState.tasks.length === 1 && page > 1) {
+      setPage(page - 1);
+    } else {
+      setTasksReloadKey((key) => key + 1);
+    }
     setSummaryReloadKey((key) => key + 1);
   }
 
@@ -303,6 +355,10 @@ export default function DashboardPage() {
               <CalendarDays size={16} aria-hidden="true" />
               {getTodayLabel()}
             </span>
+            <button type="button" className="btn btn-primary hero-add" onClick={handleOpenCreate}>
+              <Plus size={18} aria-hidden="true" />
+              Add task
+            </button>
           </div>
         </section>
 
@@ -416,8 +472,11 @@ export default function DashboardPage() {
             isLoading={isLoading}
             error={isLoading ? '' : listState.error}
             onRetry={handleRetryTasks}
+            onEdit={handleOpenEdit}
+            onDelete={setDeleteTarget}
             hasActiveFilters={hasActiveFilters}
             onClearFilters={handleClearFilters}
+            onCreate={handleOpenCreate}
           />
 
           {!isLoading && !listState.error && listState.pagination ? (
@@ -429,6 +488,28 @@ export default function DashboardPage() {
           <p>Alab Task Tracker · Tasks are private to your account.</p>
         </footer>
       </main>
+
+      {taskForm ? (
+        <TaskFormModal
+          key={taskForm.task?.id ?? 'new-task'}
+          task={taskForm.task}
+          token={token}
+          onClose={() => setTaskForm(null)}
+          onSaved={handleTaskSaved}
+        />
+      ) : null}
+
+      {deleteTarget ? (
+        <DeleteTaskDialog
+          key={deleteTarget.id}
+          task={deleteTarget}
+          token={token}
+          onClose={() => setDeleteTarget(null)}
+          onDeleted={handleTaskDeleted}
+        />
+      ) : null}
+
+      <Toast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }

@@ -1,0 +1,333 @@
+/* --------------------------------------------------------------------------
+   Modal shell
+   -------------------------------------------------------------------------- */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+  background: rgba(8, 26, 21, 0.56);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+  animation: fade-in 160ms ease both;
+}
+
+.modal-panel {
+  width: 100%;
+  max-width: 600px;
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+  padding: 26px 26px 22px;
+  overflow-y: auto;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  border-radius: 24px;
+  outline: none;
+  background: var(--surface);
+  box-shadow: 0 40px 90px -30px rgba(6, 24, 19, 0.6);
+  animation: fade-up 220ms ease both;
+}
+
+.modal-panel--sm {
+  max-width: 454px;
+}
+
+.modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.modal-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.34rem;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+
+.modal-subtitle {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+
+.modal-close {
+  flex-shrink: 0;
+  margin: -4px -6px 0 0;
+}
+
+.modal-alert {
+  margin: 0 0 18px;
+}
+
+.modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+/* --------------------------------------------------------------------------
+   Task form
+   -------------------------------------------------------------------------- */
+
+.task-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.field-limit {
+  color: #8c9791;
+  font-size: 0.7rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.field-optional {
+  margin-left: 7px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: var(--muted);
+  background: var(--surface-strong);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.task-form .text-input {
+  min-height: 46px;
+}
+
+.task-textarea {
+  min-height: 108px;
+  padding-top: 12px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.task-select-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.task-select {
+  padding-right: 38px;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.task-select:focus-visible {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px rgba(27, 107, 88, 0.13);
+}
+
+.field--error .task-select {
+  border-color: var(--danger);
+  background: #fffbfa;
+}
+
+.task-select-chevron {
+  position: absolute;
+  right: 13px;
+  color: #8a948e;
+  pointer-events: none;
+}
+
+.task-form input[type='date'] {
+  cursor: pointer;
+}
+
+.task-form input[type='date']::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.6;
+}
+
+/* --------------------------------------------------------------------------
+   Delete confirmation
+   -------------------------------------------------------------------------- */
+
+.confirm-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.confirm-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.confirm-text {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.confirm-text strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.confirm-alert {
+  margin: 0;
+}
+
+.confirm-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+/* --------------------------------------------------------------------------
+   Toast
+   -------------------------------------------------------------------------- */
+
+.toast-region {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 90;
+  display: flex;
+  justify-content: flex-end;
+  width: min(380px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 12px 11px 13px;
+  border: 1px solid rgba(216, 239, 108, 0.26);
+  border-radius: 15px;
+  color: #f5fbf7;
+  background: #103a2f;
+  box-shadow: 0 22px 44px -18px rgba(6, 24, 19, 0.65);
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.4;
+  pointer-events: auto;
+  animation: fade-up 220ms ease both;
+}
+
+.toast-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+
+.toast-message {
+  flex: 1;
+  min-width: 0;
+}
+
+.toast-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  color: rgba(240, 250, 245, 0.68);
+  background: transparent;
+  transition:
+    color var(--transition),
+    background var(--transition);
+}
+
+.toast-close:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* --------------------------------------------------------------------------
+   Responsive
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 600px) {
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: 12px;
+  }
+
+  .modal-panel {
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+    padding: 22px 18px 18px;
+    border-radius: 22px;
+  }
+
+  .modal-actions,
+  .confirm-actions {
+    flex-direction: column-reverse;
+  }
+
+  .modal-actions .btn,
+  .confirm-actions .btn {
+    width: 100%;
+  }
+
+  .toast-region {
+    right: 16px;
+    bottom: 16px;
+    left: 16px;
+    width: auto;
+  }
+}
+
+@media (max-width: 420px) {
+  .form-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
