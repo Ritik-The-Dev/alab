@@ -15,15 +15,16 @@ A complete MERN stack task tracker built for the Alab Technology technical task.
 3. [Project structure](#project-structure)
 4. [Prerequisites](#prerequisites)
 5. [Getting started](#getting-started)
-6. [Environment variables](#environment-variables)
-7. [Sample data](#sample-data)
-8. [Scripts](#scripts)
-9. [API reference](#api-reference)
-10. [Database design](#database-design)
-11. [Validation and error format](#validation-and-error-format)
-12. [Design and implementation decisions](#design-and-implementation-decisions)
-13. [Tests](#tests)
-14. [Unfinished items and future improvements](#unfinished-items-and-future-improvements)
+6. [Deploying to Vercel](#deploying-to-vercel)
+7. [Environment variables](#environment-variables)
+8. [Sample data](#sample-data)
+9. [Scripts](#scripts)
+10. [API reference](#api-reference)
+11. [Database design](#database-design)
+12. [Validation and error format](#validation-and-error-format)
+13. [Design and implementation decisions](#design-and-implementation-decisions)
+14. [Tests](#tests)
+15. [Unfinished items and future improvements](#unfinished-items-and-future-improvements)
 
 ---
 
@@ -71,6 +72,7 @@ A complete MERN stack task tracker built for the Alab Technology technical task.
 ```text
 alab/
 ├── package.json                 # Root scripts (install, dev, build, test, lint, seed)
+├── vercel.json                  # Vercel Services config (client + server, public rewrites)
 ├── server/
 │   ├── .env.example             # Documented environment variables (no secrets)
 │   ├── scripts/seed.js          # Environment-driven sample data seeder
@@ -175,6 +177,63 @@ You can also run the processes separately with `npm run dev:server` and `npm run
 
 ---
 
+## Deploying to Vercel
+
+The repository is configured for [Vercel Services](https://vercel.com/docs/services) (Beta) as **one project with two services**, defined in the root `vercel.json`.
+
+### Services and routing
+
+| Service  | Root      | Framework | Entrypoint     | Public path     | Notes                                                                 |
+| -------- | --------- | --------- | -------------- | --------------- | --------------------------------------------------------------------- |
+| `client` | `client/` | `vite`    | Vite build     | `/` (everything) | Service-scoped rewrite sends deep links such as `/login` and `/dashboard` to `/index.html`. |
+| `server` | `server/` | `express` | `src/app.js`   | `/api/(.*)`      | Runs as one Vercel Function. Routes keep their `/api` prefix because the service receives the original request path. |
+
+Top-level rewrites are evaluated in order: `/api/(.*)` goes to `server`, then the catch-all `/(.*)` goes to `client`. The browser always calls the API on the same origin (`VITE_API_URL=/api`, the default), so it uses the public `/api` rewrite.
+
+**Bindings: none.** There is no server-to-server call to protect: the React app runs in the browser and reaches the API through the public `/api` rewrite, and the Express service does not call the frontend. Bindings only inject an internal URL for runtime calls between services, so adding one would not be used by this app (and a static Vite build cannot read binding variables).
+
+### Required Vercel environment variables
+
+Set these in the Vercel project for **Production** and **Preview** (Project → Settings → Environment Variables, or `vercel env add`). Do not commit them.
+
+| Variable         | Required | Notes                                                                 |
+| ---------------- | -------- | --------------------------------------------------------------------- |
+| `JWT_SECRET`     | Yes      | Random string of at least 32 characters; use a different value per environment. |
+| `MONGODB_URI`    | Yes      | A MongoDB deployment reachable from Vercel, such as a MongoDB Atlas cluster. Do not use `localhost` or `127.0.0.1`. Allow Vercel's network access in Atlas (for example `0.0.0.0/0` for a demo, or Vercel's static IPs on paid plans). |
+| `JWT_EXPIRES_IN` | No       | Token lifetime, default `1d`.                                         |
+| `CLIENT_ORIGIN`  | No       | Extra comma-separated browser origins allowed by CORS. Same-origin requests through the deployment URL (including preview URLs) are always allowed automatically, so this can stay unset. |
+
+`PORT` is only for local development; Vercel ignores it because the Express app is invoked as a function instead of listening on a port. Leave `VITE_API_URL` unset (or `/api`) in Vercel too.
+
+The server's Vercel entrypoint is `server/src/app.js`. Unlike `server/src/server.js` (which connects at startup and calls `app.listen` for local development), `app.js` ensures a database connection on each request through `connectDatabase()` and reuses it while the function instance stays warm. If MongoDB cannot be reached, the API responds with `503` and a generic message.
+
+### Deploying and local checks
+
+```bash
+# Link this directory to a Vercel project (once) and add the env vars above,
+# or import the repository in the Vercel dashboard.
+vercel link
+vercel env add JWT_SECRET      # repeat for MONGODB_URI and any optional variables
+
+# Run both services together locally, with the same public rewrites and any
+# binding variables injected. Add --local to skip linking/logging in.
+vercel dev
+
+# Deploy a preview, then production when ready.
+vercel
+vercel --prod
+```
+
+To load sample data into the hosted database, run the seeder locally with the same `MONGODB_URI` (and `SEED_USER_EMAIL` / `SEED_USER_PASSWORD`) in `server/.env` or the shell:
+
+```bash
+npm run seed
+```
+
+Seeding is not part of the Vercel build and is never run automatically on deploy. The existing `npm run dev` workflow (API on `:5000`, Vite on `:5173` with its `/api` proxy) is unchanged for day-to-day local development.
+
+---
+
 ## Environment variables
 
 All backend variables live in `server/.env` (see `server/.env.example`). The server validates them at startup and exits with a clear message if something is missing.
@@ -186,12 +245,14 @@ All backend variables live in `server/.env` (see `server/.env.example`). The ser
 | `MONGODB_URI`         | No       | `mongodb://127.0.0.1:27017/alab_task_tracker`       | MongoDB connection string.                                                  |
 | `JWT_SECRET`          | **Yes**  | —                                                   | Random secret, **minimum 32 characters**. The server refuses to start otherwise. |
 | `JWT_EXPIRES_IN`      | No       | `1d`                                                | Token lifetime (e.g. `1h`, `1d`).                                           |
-| `CLIENT_ORIGIN`       | No       | `http://localhost:5173`                             | Comma-separated list of origins allowed by CORS.                            |
+| `CLIENT_ORIGIN`       | No       | `http://localhost:5173`                             | Comma-separated list of extra browser origins allowed by CORS. Same-origin requests are always allowed (this covers the Vercel `/api` rewrite, including preview URLs). |
 | `SEED_USER_NAME`      | No       | `Demo User`                                         | Display name for the sample account (2–50 characters).                     |
 | `SEED_USER_EMAIL`     | Seed     | —                                                   | Email for the sample account; must be a valid email.                        |
 | `SEED_USER_PASSWORD`  | Seed     | —                                                   | Strong password for the sample account (8–72 chars, upper, lower, number).  |
 
 `SEED_*` values are only read by `npm run seed`. Leaving `SEED_USER_PASSWORD` blank makes the seeder exit with an explanatory error instead of falling back to a weak default.
+
+On Vercel, set `JWT_SECRET` and `MONGODB_URI` (plus optional variables as needed) in the project's environment variables instead of uploading `server/.env`; see [Deploying to Vercel](#deploying-to-vercel).
 
 ---
 
@@ -228,7 +289,7 @@ Client-only commands (`npm run lint`, `npm run build`, `npm run preview`) are av
 
 ## API reference
 
-Base URL in development: `http://localhost:5000/api`
+Base URL in development: `http://localhost:5000/api`. On Vercel the API is served from the same origin as the frontend under `/api`.
 
 - All request and response bodies are JSON.
 - Protected endpoints require the header `Authorization: Bearer <token>`.
@@ -363,10 +424,11 @@ curl -s -X DELETE http://localhost:5000/api/tasks/<TASK_ID> -H "Authorization: B
 | ------ | -------------------------------------------------------------------------------------------------------- |
 | `400`  | Validation failed (`errors` lists each field and message), malformed JSON, or an invalid task id.         |
 | `401`  | Missing, invalid, or expired token; wrong email/password on login.                                        |
-| `403`  | Request origin not present in `CLIENT_ORIGIN`.                                                             |
+| `403`  | Browser request origin is neither same-origin nor listed in `CLIENT_ORIGIN`.                               |
 | `404`  | Unknown route, or a task that does not exist or is not owned by the signed-in user.                       |
 | `409`  | Email already registered.                                                                                  |
 | `500`  | Unexpected server error (generic message; details are logged server-side).                                |
+| `503`  | MongoDB is unreachable (generic message; details are logged server-side).                                  |
 
 Example validation error:
 
@@ -442,12 +504,13 @@ Database: `alab_task_tracker` (configurable via `MONGODB_URI`).
 - **Search is safe.** User search text is trimmed, limited to 100 characters, and regex-escaped before the case-insensitive `$regex` query, so characters like `.` or `(` match literally and cannot cause ReDoS.
 - **Stable pagination.** Sorting uses `{ dueDate, _id }` so items with the same due date have a deterministic order across pages. `limit` is capped at 100. When no tasks match, `totalPages` is `0`; the client normalizes this when stepping back from an empty page.
 - **Aggregation with zero-filling.** The summary endpoint groups by status and fills missing statuses with `0`, returning a stable shape the UI can rely on. It always ignores list filters and summarizes all of the user's tasks.
-- **HTTP hardening.** `helmet` headers, `x-powered-by` disabled, CORS allowlist via `CLIENT_ORIGIN`, and a 100 kB JSON body limit.
+- **HTTP hardening.** `helmet` headers, `x-powered-by` disabled, a CORS allowlist via `CLIENT_ORIGIN` plus automatic same-origin allowance, and a 100 kB JSON body limit. Same-origin is derived from the request's `Host` and protocol (using `X-Forwarded-Host` / `X-Forwarded-Proto` when present), so requests through Vercel's `/api` rewrite work on every deployment and preview URL without maintaining a list of origins.
+- **Serverless-ready database connection.** The Mongo connection is established through `connectDatabase()` in a small middleware in `src/app.js`, not only at process startup. Local development still connects once in `src/server.js` before listening; on Vercel the same call ensures a connection on cold starts and reuses it on warm instances. In-flight connection attempts are shared, and unreachable-database errors return `503`.
 - **Seeding is explicit and safe.** Required seed credentials come from the environment; the seeder validates them before touching the database, only replaces the sample user's tasks, and never commits or prints a password.
 
 ### Frontend
 
-- **Vite proxy, no API base URL.** In development `/api` is proxied to `http://localhost:5000`, so fetches are same-origin. The API client uses relative URLs.
+- **Vite proxy, no API base URL.** In development `/api` is proxied to `http://localhost:5000`; on Vercel the top-level `/api/(.*)` rewrite sends it to the `server` service. In both cases fetches are same-origin, and the API client uses relative URLs by default.
 - **Fetch wrapper with centralized auth handling.** `src/api/client.js` attaches the bearer token, parses JSON safely, throws a typed `ApiError` (message, field errors, status), and emits an `unauthorized` event on authenticated `401` responses. `AuthProvider` listens for it and clears the session, sending the user back to sign in.
 - **Session restore and redirects.** The token is saved in `localStorage` under `alab_task_tracker_token`; on reload, `AuthProvider` calls `/api/auth/me` to restore the user. Protected routes redirect unauthenticated visitors to `/login` and return them to the page they requested after signing in.
 - **State structure on the dashboard.** The task list stores the query key it was loaded for; when filters change, the list immediately shows skeletons until the matching response arrives. In-flight requests are cancelled with `AbortController`, so stale responses can't overwrite newer ones.
@@ -473,11 +536,11 @@ npm test
 npm test
 ```
 
-Current result: **43 passing tests**.
+Current result: **46 passing tests**.
 
 | File                  | Coverage                                                                                                                                                                                                 |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `server/tests/auth.test.js` | 16 tests — registration, duplicate email (case-insensitive), password rules and hashing (hash stored, never returned), unknown field rejection, malformed JSON, login success/failure with identical messages, `/me`, missing/invalid/expired tokens, tokens for deleted users, health route, unknown route. |
+| `server/tests/auth.test.js` | 19 tests — registration, duplicate email (case-insensitive), password rules and hashing (hash stored, never returned), unknown field rejection, malformed JSON, login success/failure with identical messages, `/me`, missing/invalid/expired tokens, tokens for deleted users, health route, unknown route, CORS allowlist / same-origin via forwarded headers / cross-origin rejection. |
 | `server/tests/tasks.test.js` | 27 tests — create/read/update/delete, defaults, validation errors, unknown/server-managed field rejection, ownership isolation (404 across users), title search (including regex escaping), status/priority filters, due-date sort in both directions, stable pagination and out-of-range pages, combined queries, summary aggregation (including empty accounts), task indexes. |
 
 The frontend is verified with `npm run lint` and `npm run build`, plus manual end-to-end checks against the API.
@@ -494,5 +557,5 @@ The required features are complete. The following are deliberate scope limits or
 - **Auth rate limiting.** Login/register are not rate-limited yet; adding `express-rate-limit` would be a sensible production hardening step.
 - **Search at scale.** Title search uses a case-insensitive regex on `title`, which is accurate and safe but not index-assisted. A MongoDB text index (or Atlas Search) would suit very large task lists; search stays title-only by design.
 - **Additional task features.** No drag-and-drop reordering, bulk actions, subtasks, tags, attachments, recurring tasks, or real-time sync across tabs/devices. Due dates are calendar dates without times or reminders.
-- **Production deployment setup.** `npm run build` outputs static files in `client/dist`; serving them from a CDN or reverse proxy that forwards `/api` to the Express server (and setting `CLIENT_ORIGIN` accordingly) is left to the deployment environment. No Docker files or CI pipeline are included.
+- **Production provisioning and CI.** `vercel.json` and the server entrypoint are ready for Vercel Services, but the Vercel project itself still has to be linked, its environment variables added (`JWT_SECRET`, `MONGODB_URI`), and a reachable MongoDB deployment (for example Atlas) provisioned. Sample data is not seeded automatically on deploy. No Dockerfiles, GitHub Actions workflow, or custom-domain configuration are included, and no deployment has been performed from this environment.
 - **Pagination page-size control.** The UI uses 6 tasks per page; the API supports any `limit` from 1 to 100, but there is no page-size selector in the interface yet.
