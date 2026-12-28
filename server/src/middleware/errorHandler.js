@@ -44,6 +44,16 @@ export function errorHandler(error, _req, res, next) {
     return res.status(409).json({ message: `A record with that ${field} already exists.` });
   }
 
+  // MongoDB is unreachable (bad URI, IP allowlist, network outage, ...)
+  if (
+    ['MongooseServerSelectionError', 'MongoServerSelectionError', 'MongoNetworkError', 'MongoNetworkTimeoutError'].includes(
+      error?.name,
+    )
+  ) {
+    console.error('Database unavailable:', error.message);
+    return res.status(503).json({ message: 'The service is temporarily unavailable. Please try again.' });
+  }
+
   console.error('Unhandled error:', error);
   return res.status(500).json({ message: 'Something went wrong on the server. Please try again later.' });
 }

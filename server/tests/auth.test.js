@@ -222,5 +222,39 @@ describe('Authentication API', () => {
       assert.equal(response.status, 404);
       assert.equal(response.body.message, 'Route not found: GET /api/does-not-exist');
     });
+
+    it('allows origins listed in CLIENT_ORIGIN', async () => {
+      const response = await ctx.api
+        .post('/api/auth/login')
+        .set('Origin', 'http://localhost:5173')
+        .send({ email: 'nobody@example.com', password: 'WrongPass1' });
+
+      assert.equal(response.status, 401);
+      assert.equal(response.headers['access-control-allow-origin'], 'http://localhost:5173');
+    });
+
+    it('allows same-origin requests forwarded by the Vercel /api rewrite', async () => {
+      const origin = 'https://alab-tracker.vercel.app';
+      const response = await ctx.api
+        .post('/api/auth/login')
+        .set('Origin', origin)
+        .set('X-Forwarded-Host', 'alab-tracker.vercel.app')
+        .set('X-Forwarded-Proto', 'https')
+        .send({ email: 'nobody@example.com', password: 'WrongPass1' });
+
+      assert.equal(response.status, 401);
+      assert.equal(response.headers['access-control-allow-origin'], origin);
+    });
+
+    it('rejects cross-origin requests that are neither allowlisted nor same-origin', async () => {
+      const response = await ctx.api
+        .post('/api/auth/login')
+        .set('Origin', 'https://evil.example')
+        .send({ email: 'nobody@example.com', password: 'WrongPass1' });
+
+      assert.equal(response.status, 403);
+      assert.equal(response.body.message, 'This origin is not allowed to access the API.');
+      assert.equal(response.headers['access-control-allow-origin'], undefined);
+    });
   });
 });
